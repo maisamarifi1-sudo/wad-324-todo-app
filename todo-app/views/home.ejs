@@ -1,59 +1,94 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Todo Application</title>
-    <link rel="stylesheet" href="/global.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Todo App</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    form.todo-form { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem; }
+    input, textarea, button { padding: 0.6rem; font-size: 1rem; }
+    .search-bar { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .todo-list { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+    .todo-item { border: 1px solid #ddd; border-radius: 6px; padding: 0.9rem; }
+    .todo-item h3 { margin: 0 0 0.35rem; }
+    .todo-item p { margin: 0; color: #444; }
+  </style>
 </head>
 <body>
-    <%- include('partials/navbar') %>
-    <div class="todo-container" >
-        <% todos.forEach(t => { %>
-        <div class="todo">
-            <h3><%= t.title%></h3>
-            <p><%= t.description %></p>
-            <p><%= t.date %></p>
-            <button onclick='update(<%- JSON.stringify(t) %>)' >Edit</button>
-            <button onclick="remove('<%= t._id %>')" >Remove</button>
-        </div>
-        <% }) %>
-    </div>
+  <h1>Todo App</h1>
 
-    <div class="update-todo">
-    </div>
-    
-    <script>
-        const updateTodoContainer = document.querySelector(".update-todo");
+  <!-- Insert Todo Form -->
+  <form class="todo-form" action="/todo" method="POST">
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" placeholder="Enter todo title" required />
 
-        function update({_id, title, description, date}) {
-            console.log(_id, title, description, date);
-            const formHtml = `
-                <form action="/todo/${_id}" method="post">
-                    <input type="text" name="title" value="${title}" placeholder="title">
-                    <textarea type="text" name="description" placeholder="description" rows="5" cols="40">${description}</textarea>
-                    <p>${date}</p>
-                    <input type="submit" value="Update">
-                </form>
-                <button onclick="closeUpdateBox()">Close</button>
-                `;
-            updateTodoContainer.innerHTML = formHtml;
-            updateTodoContainer.style.display = "flex";
+    <label for="description">Description</label>
+    <textarea id="description" name="description" rows="3" placeholder="Enter todo description" required></textarea>
+
+    <button type="submit">Add Todo</button>
+  </form>
+
+  <!-- Search Todos -->
+  <form class="search-bar" action="/" method="GET">
+    <input
+      id="searchInput"
+      name="search"
+      type="search"
+      value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>"
+      placeholder="Search by title or description..."
+      aria-label="Search todos"
+    />
+    <button type="submit">Search</button>
+  </form>
+
+  <!-- Todo List -->
+  <ul class="todo-list" id="todoList">
+    <% if (typeof todos !== 'undefined' && todos.length > 0) { %>
+      <% todos.forEach(function(todo) { %>
+        <li
+          class="todo-item"
+          data-title="<%= (todo.title || '').toLowerCase() %>"
+          data-description="<%= (todo.description || '').toLowerCase() %>"
+        >
+          <h3><%= todo.title %></h3>
+          <p><%= todo.description %></p>
+        </li>
+      <% }); %>
+    <% } else { %>
+      <li class="todo-item" id="emptyState">No todos found.</li>
+    <% } %>
+  </ul>
+
+  <script>
+    const searchInput = document.getElementById('searchInput');
+    const todoItems = Array.from(document.querySelectorAll('#todoList .todo-item[data-title]'));
+
+    searchInput.addEventListener('input', () => {
+      const query = searchInput.value.trim().toLowerCase();
+      let visibleCount = 0;
+
+      todoItems.forEach((item) => {
+        const title = item.dataset.title || '';
+        const description = item.dataset.description || '';
+        const matches = title.includes(query) || description.includes(query);
+        item.style.display = matches ? '' : 'none';
+        if (matches) visibleCount += 1;
+      });
+
+      let emptyMsg = document.getElementById('clientEmptyState');
+      if (visibleCount === 0 && todoItems.length > 0) {
+        if (!emptyMsg) {
+          emptyMsg = document.createElement('li');
+          emptyMsg.id = 'clientEmptyState';
+          emptyMsg.className = 'todo-item';
+          emptyMsg.textContent = 'No matching todos.';
+          document.getElementById('todoList').appendChild(emptyMsg);
         }
-
-        function closeUpdateBox() {
-            updateTodoContainer.style.display = "none";
-        }
-
-        async function remove(id) {
-            const res = await fetch(`/todo/${id}`, {
-                method: "DELETE"
-            });
-
-            if (res.ok) {
-                window.location.reload(); // Reloads the updated list from GET /
-            }
-        }
-    </script>
+      } else if (emptyMsg) {
+        emptyMsg.remove();
+      }
+    });
+  </script>
 </body>
 </html>
